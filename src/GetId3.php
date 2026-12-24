@@ -857,8 +857,8 @@ class GetId3
         $info = $this->extractInfo();
 
         // QuickTime / MP4
-        if (isset($info['quicktime']['video']['rotation'])) {
-            return (int) $info['quicktime']['video']['rotation'];
+        if (isset($info['quicktime']['video']['rotate'])) {
+            return (int) $info['quicktime']['video']['rotate'];
         }
 
         return null;

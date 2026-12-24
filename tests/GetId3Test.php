@@ -75,6 +75,26 @@ class GetId3Test extends TestCase
         $this->assertSame(8000, $getId3->getSampleRate());
     }
 
+    public function test_get_video_rotation_returns_clockwise_degrees(): void
+    {
+        foreach ([0, 90, 180, 270] as $degrees) {
+            $path = tempnam(sys_get_temp_dir(), 'getid3');
+
+            try {
+                file_put_contents($path, $this->minimalMp4($degrees));
+
+                $this->assertSame($degrees, (new GetId3($path))->getVideoRotation());
+            } finally {
+                unlink($path);
+            }
+        }
+    }
+
+    public function test_get_video_rotation_is_null_without_video(): void
+    {
+        $this->assertNull($this->getFileInfo()->getVideoRotation());
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -127,5 +147,24 @@ class GetId3Test extends TestCase
         fwrite($fp, str_repeat("\x80", $dataSize));
 
         fclose($fp);
+    }
+
+    /**
+     * Build a minimal MP4 whose only track carries the given rotation.
+     */
+    private function minimalMp4(int $degrees): string
+    {
+        $atom = fn (string $name, string $data) => pack('N', strlen($data) + 8).$name.$data;
+
+        // Rotation is stored as a 3x3 matrix of cosines and sines
+        $cos = (int) round(cos(deg2rad($degrees))) * 0x10000;
+        $sin = (int) round(sin(deg2rad($degrees))) * 0x10000;
+        $matrix = pack('N9', $cos, $sin, 0, -$sin, $cos, 0, 0, 0, 0x40000000);
+
+        $movieHeader = pack('N5', 0, 0, 0, 1000, 1000).str_repeat("\0", 80);
+        $trackHeader = pack('N6', 7, 0, 0, 1, 0, 1000).str_repeat("\0", 16).$matrix.pack('N2', 1920 << 16, 1080 << 16);
+
+        return $atom('ftyp', 'isom'.pack('N', 0).'isom')
+            .$atom('moov', $atom('mvhd', $movieHeader).$atom('trak', $atom('tkhd', $trackHeader)));
     }
 }
